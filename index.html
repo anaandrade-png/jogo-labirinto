@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Missão: chegar até o amor</title>
+<style>
+:root{--fundo:#f7a8cb;--texto:#6d1245;--parede:#d9478c;--chao:#cfd3fb;--painel:#ffd3e6;--botao:#ff7fbb;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fundo:#6d2a4f;--texto:#ffe3f0;--parede:#e0599b;--chao:#d9d6f5;--painel:#8a3a66;color-scheme:dark}}
+body{margin:0;background:var(--fundo);color:var(--texto);font-family:"Comic Sans MS","Chalkboard SE",cursive;text-align:center;padding:12px}
+h1{font-size:1.2rem;margin:0 0 8px;background:var(--painel);border:4px solid var(--botao);border-radius:6px;padding:8px}
+p{margin:6px 0;min-height:1.3em}
+canvas{width:100%;max-width:min(420px,52vh);background:var(--chao);border:6px solid var(--botao);outline:2px solid #6d1245;touch-action:none}
+#casal{width:120px;border:0;outline:0;background:none}
+button{font:inherit;font-size:1.2rem;background:var(--botao);color:#fff;border:3px solid #fff;outline:2px solid #6d1245;border-radius:6px;min-width:64px;padding:8px;margin:4px;cursor:pointer}
+#amor{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:var(--fundo)}
+#amor[hidden]{display:none}
+#amor h2{font-size:2rem;max-width:12em}
+#amor div{font-size:4rem}
+</style>
+</head>
+<body>
+<h1>Missão: chegar até o amor</h1>
+<canvas id="casal" width="100" height="56" aria-label="O casal"></canvas>
+<p id="placar" aria-live="polite"></p>
+<canvas id="c" width="450" height="550" aria-label="Labirinto"></canvas>
+<div><button data-d="0" aria-label="Cima">▲</button></div>
+<div><button data-d="3" aria-label="Esquerda">◀</button><button data-d="2" aria-label="Baixo">▼</button><button data-d="1" aria-label="Direita">▶</button></div>
+<button id="novo">Novo labirinto</button>
+<div id="amor" role="dialog" aria-modal="true" hidden>
+<div aria-hidden="true">💗</div>
+<h2>Te amo, principalmente no dia a dia</h2>
+<button id="denovo">Jogar de novo</button>
+</div>
+<script>
+const W=9,H=11,T=50,D=[[0,-1],[1,0],[0,1],[-1,0]];
+const tela=document.getElementById('c'),g=tela.getContext('2d'),placar=document.getElementById('placar');
+let casas,itens,ele,fim;
+
+function novo(){
+  casas=Array.from({length:H},()=>Array.from({length:W},()=>({a:[0,0,0,0],v:false})));
+  const pilha=[[0,0]];casas[0][0].v=true;
+  while(pilha.length){
+    const [x,y]=pilha[pilha.length-1];
+    const op=D.map((d,i)=>[x+d[0],y+d[1],i]).filter(([a,b])=>casas[b]&&casas[b][a]&&!casas[b][a].v);
+    if(!op.length){pilha.pop();continue}
+    const [a,b,i]=op[Math.random()*op.length|0];
+    casas[y][x].a[i]=1;casas[b][a].a[(i+2)%4]=1;casas[b][a].v=true;pilha.push([a,b]);
+  }
+  const livres=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)
+    if((x||y)&&!(x==W-1&&y==H-1))livres.push({x,y,ordem:Math.random()});
+  livres.sort((a,b)=>a.ordem-b.ordem);
+  itens=['🧷','🧷','🍼','🍼','🧃','🧃','🥪','🍪'].map((e,i)=>({e:e=='🧷'?'fralda':e,x:livres[i].x,y:livres[i].y}));
+  ele={x:0,y:0};fim=false;desenhar();
+}
+
+function boneco(x,y,ela,c=g,esc=1){
+  c.save();c.translate(x*T+T/2,y*T+T/2);c.scale(esc,esc);
+  c.lineWidth=1.5;c.strokeStyle='#2a1420';
+  const pinta=(cor)=>{c.fillStyle=cor;c.fill();c.stroke()};
+  const oval=(a,b,rx,ry,cor,ini=0,fi=7)=>{c.beginPath();c.ellipse(a,b,rx,ry,0,ini,fi);pinta(cor)};
+  const ret=(a,b,w,h,r,cor)=>{c.beginPath();c.roundRect(a,b,w,h,r);pinta(cor)};
+  if(ela)ret(-14,-23,28,34,13,'#5a3520');
+  ret(-8,10,7,12,2,ela?'#3f6fb5':'#3d7a3a');ret(1,10,7,12,2,ela?'#3f6fb5':'#3d7a3a'); // calças
+  oval(-6,22,6,3,'#8c1f35');oval(6,22,6,3,'#8c1f35'); // tênis
+  ret(-15,0,6,12,3,ela?'#c8a97e':'#222228');ret(9,0,6,12,3,ela?'#c8a97e':'#222228');
+  ret(-10,-2,20,15,5,ela?'#c8a97e':'#222228');
+  if(ela)ret(-3,-2,6,15,2,'#fff4f0');
+  oval(0,-11,11,11,ela?'#ffd9bd':'#eeb48c');
+  if(ela){
+    oval(0,-15,12,10,'#5a3520',Math.PI,Math.PI*2);ret(-11,-16,22,5,2,'#5a3520');
+    oval(-6,-6,2.5,1.5,'#f79ab0');oval(6,-6,2.5,1.5,'#f79ab0');
+  }else{
+    oval(0,-15,12,9,'#222228',Math.PI,Math.PI*2);ret(-13,-16,26,4,2,'#33333c');
+    oval(-4,-5,5,2.3,'#3a2214');oval(4,-5,5,2.3,'#3a2214');
+  }
+  oval(-4,-9,1.2,1.5,'#2a1420');oval(4,-9,1.2,1.5,'#2a1420');
+  if(ela){c.beginPath();c.arc(0,-6,3,.3,2.8);c.stroke()}
+  c.restore();
+}
+
+function fralda(x,y){
+  const cx=x*T+T/2,cy=y*T+T/2;
+  g.fillStyle='#fff';g.strokeStyle='#5a6aa8';g.lineWidth=2;
+  g.beginPath();g.moveTo(cx-15,cy-10);g.lineTo(cx+15,cy-10);
+  g.quadraticCurveTo(cx+14,cy+4,cx+5,cy+13);g.lineTo(cx-5,cy+13);
+  g.quadraticCurveTo(cx-14,cy+4,cx-15,cy-10);g.fill();g.stroke();
+  g.fillStyle='#8fd0e8';g.fillRect(cx-13,cy-8,26,4);
+}
+
+function desenhar(){
+  g.clearRect(0,0,450,550);
+  g.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--parede');
+  g.lineWidth=5;g.lineCap='round';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const p=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]];
+    casas[y][x].a.forEach((aberto,i)=>{
+      if(aberto)return;
+      g.beginPath();g.moveTo(p[i][0]*T,p[i][1]*T);g.lineTo(p[(i+1)%4][0]*T,p[(i+1)%4][1]*T);g.stroke();
+    });
+  }
+  g.font='28px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';
+  itens.forEach(i=>{
+    if(i.e=='fralda')fralda(i.x,i.y);
+    else{g.fillStyle='#000';g.fillText(i.e,i.x*T+T/2,i.y*T+T/2)}
+  });
+  boneco(W-1,H-1,true);
+  boneco(ele.x,ele.y,false);
+  placar.textContent=fim?'Você chegou, e com tudo! ❤️':'Itens que faltam: '+itens.length;
+}
+
+function andar(d){
+  if(fim||!casas[ele.y][ele.x].a[d])return;
+  ele.x+=D[d][0];ele.y+=D[d][1];
+  itens=itens.filter(i=>i.x!=ele.x||i.y!=ele.y);
+  const chegou=ele.x==W-1&&ele.y==H-1;
+  fim=chegou&&!itens.length;
+  if(fim){amor.hidden=false;denovo.focus()}
+  desenhar();
+  if(chegou&&!fim)placar.textContent='Ainda falta coisa! Volte para buscar: '+itens.length;
+}
+
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>andar(+b.dataset.d));
+document.getElementById('novo').onclick=novo;
+addEventListener('keydown',e=>{
+  const d={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3}[e.key];
+  if(d!==undefined){e.preventDefault();andar(d)}
+});
+let ini;
+tela.onpointerdown=e=>ini=[e.clientX,e.clientY];
+tela.onpointerup=e=>{
+  if(!ini)return;
+  const x=e.clientX-ini[0],y=e.clientY-ini[1];
+  if(Math.max(Math.abs(x),Math.abs(y))>20)andar(Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0));
+};
+const cg=document.getElementById('casal').getContext('2d');
+boneco(0,0,false,cg,1);boneco(1,0,true,cg,1);
+const amor=document.getElementById('amor'),denovo=document.getElementById('denovo');
+denovo.onclick=()=>{amor.hidden=true;novo()};
+novo();
+</script>
+</body>
+</html>
